@@ -1,0 +1,68 @@
+---
+name: Build Moonlight-Deck (Steam Deck AppImage + Windows Host)
+permissions:
+  contents: write
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      ci_version: ${{ steps.set-ci-version.outputs.ci_version }}
+    steps:
+      - name: Set CI version
+        id: set-ci-version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            CI_VERSION="Deck-${GITHUB_REF_NAME}"
+          else
+            CI_VERSION="Deck-$(echo ${GITHUB_SHA} | cut -c1-6)"
+          fi
+          echo "ci_version=${CI_VERSION}" >> "${GITHUB_OUTPUT}"
+
+  build-appimage:
+    needs: setup
+    uses: ./.github/workflows/build-appimage.yml
+    with:
+      ci_version: ${{ needs.setup.outputs.ci_version }}
+
+  build-deckbridge-host:
+    needs: setup
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+
+      - name: Build DeckBridge-Host.exe
+        run: |
+          python -m PyInstaller --noconfirm --onefile --noconsole --name DeckBridge-Host deckbridge-host/deckbridge_host.py
+
+      - name: Upload DeckBridge-Host Artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: DeckBridge-Host-Windows-${{ needs.setup.outputs.ci_version }}
+          path: dist/DeckBridge-Host.exe
+          if-no-files-found: error
