@@ -1576,6 +1576,11 @@ void DrmRenderer::notifyOverlayUpdated(Overlay::OverlayType type)
             overlayRect.x = 0;
             overlayRect.y = 0;
         }
+        else if (type == Overlay::OverlayMiniStats) {
+            // Top right
+            overlayRect.x = SDL_max(0, m_OutputRect.w - newSurface->w - 8);
+            overlayRect.y = 4;
+        }
 
         overlayRect.w = newSurface->w;
         overlayRect.h = newSurface->h;

@@ -216,6 +216,11 @@ void EGLRenderer::renderOverlay(Overlay::OverlayType type, int viewportWidth, in
             // Top left
             overlayRect.x = 0;
             overlayRect.y = viewportHeight - newSurface->h;
+        }
+        else if (type == Overlay::OverlayMiniStats) {
+            // Top right
+            overlayRect.x = SDL_max(0, viewportWidth - newSurface->w - 8);
+            overlayRect.y = SDL_max(0, viewportHeight - newSurface->h - 4);
         } else {
             SDL_assert(false);
         }

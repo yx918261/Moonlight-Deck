@@ -802,6 +802,46 @@ void FFmpegVideoDecoder::addVideoStats(VIDEO_STATS& src, VIDEO_STATS& dst)
     dst.renderedFps     = (double)dst.renderedFrames / timeDiffSecs;
 }
 
+static double computeTotalLatencyMs(const VIDEO_STATS& stats)
+{
+    double hostMs = (stats.framesWithHostProcessingLatency > 0)
+                        ? ((double)stats.totalHostProcessingLatency / 10.0 / stats.framesWithHostProcessingLatency)
+                        : 0.0;
+    double netMs = (double)stats.lastRtt;
+    double decodeMs = (stats.decodedFrames > 0)
+                          ? ((double)(stats.totalDecodeTimeUs / 1000.0) / stats.decodedFrames)
+                          : 0.0;
+    double queueMs = (stats.renderedFrames > 0)
+                         ? ((double)(stats.totalPacerTimeUs / 1000.0) / stats.renderedFrames)
+                         : 0.0;
+    double renderMs = (stats.renderedFrames > 0)
+                          ? ((double)(stats.totalRenderTimeUs / 1000.0) / stats.renderedFrames)
+                          : 0.0;
+    return hostMs + netMs + decodeMs + queueMs + renderMs;
+}
+
+void FFmpegVideoDecoder::stringifyMiniVideoStats(VIDEO_STATS& stats, char* output, int length)
+{
+    double fps = stats.renderedFps > 0 ? stats.renderedFps : stats.receivedFps;
+    double avgVideoMbps = m_BwTracker.GetAverageMbps();
+
+    if (stats.renderedFrames != 0) {
+        snprintf(output,
+                 length,
+                 "%.0f FPS | %.1f Mbps | %.1f ms",
+                 fps,
+                 avgVideoMbps,
+                 computeTotalLatencyMs(stats));
+    }
+    else {
+        snprintf(output,
+                 length,
+                 "%.0f FPS | %.1f Mbps | -- ms",
+                 fps,
+                 avgVideoMbps);
+    }
+}
+
 void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, int length)
 {
     int offset = 0;
@@ -953,6 +993,11 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
             snprintf(rttString, sizeof(rttString), "N/A");
         }
 
+        const char* totalLatencyLabel = (stats.framesWithHostProcessingLatency > 0 && stats.lastRtt != 0)
+                                            ? "Total latency"
+                                            : "Total latency (partial)";
+        double totalLatencyMs = computeTotalLatencyMs(stats);
+
         ret = snprintf(&output[offset],
                        length - offset,
                        "Frames dropped by your network connection: %.2f%%\n"
@@ -960,13 +1005,16 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
                        "Average network latency: %s\n"
                        "Average decoding time: %.2f ms\n"
                        "Average frame queue delay: %.2f ms\n"
-                       "Average rendering time (including monitor V-sync latency): %.2f ms\n",
+                       "Average rendering time (including monitor V-sync latency): %.2f ms\n"
+                       "%s: %.2f ms\n",
                        (float)stats.networkDroppedFrames / stats.totalFrames * 100,
                        (float)stats.pacerDroppedFrames / stats.decodedFrames * 100,
                        rttString,
                        (double)(stats.totalDecodeTimeUs / 1000.0) / stats.decodedFrames,
                        (double)(stats.totalPacerTimeUs / 1000.0) / stats.renderedFrames,
-                       (double)(stats.totalRenderTimeUs / 1000.0) / stats.renderedFrames);
+                       (double)(stats.totalRenderTimeUs / 1000.0) / stats.renderedFrames,
+                       totalLatencyLabel,
+                       totalLatencyMs);
         if (ret < 0 || ret >= length - offset) {
             SDL_assert(false);
             return;
@@ -979,7 +1027,7 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
 void FFmpegVideoDecoder::logVideoStats(VIDEO_STATS& stats, const char* title)
 {
     if (stats.renderedFps > 0 || stats.renderedFrames != 0) {
-        char videoStatsStr[512];
+        char videoStatsStr[1024];
         stringifyVideoStats(stats, videoStatsStr, sizeof(videoStatsStr));
 
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
@@ -2141,16 +2189,28 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
 
     // Flip stats windows roughly every second
     if (LiGetMicroseconds() > m_ActiveWndVideoStats.measurementStartUs + 1000000) {
-        // Update overlay stats if it's enabled
-        if (Session::get()->getOverlayManager().isOverlayEnabled(Overlay::OverlayDebug)) {
+        // Update overlay stats if enabled
+        Overlay::OverlayManager& overlayMgr = Session::get()->getOverlayManager();
+        bool debugEnabled = overlayMgr.isOverlayEnabled(Overlay::OverlayDebug);
+        bool miniEnabled = overlayMgr.isOverlayEnabled(Overlay::OverlayMiniStats);
+        if (debugEnabled || miniEnabled) {
             VIDEO_STATS lastTwoWndStats = {};
             addVideoStats(m_LastWndVideoStats, lastTwoWndStats);
             addVideoStats(m_ActiveWndVideoStats, lastTwoWndStats);
 
-            stringifyVideoStats(lastTwoWndStats,
-                                Session::get()->getOverlayManager().getOverlayText(Overlay::OverlayDebug),
-                                Session::get()->getOverlayManager().getOverlayMaxTextLength());
-            Session::get()->getOverlayManager().setOverlayTextUpdated(Overlay::OverlayDebug);
+            if (debugEnabled) {
+                stringifyVideoStats(lastTwoWndStats,
+                                    overlayMgr.getOverlayText(Overlay::OverlayDebug),
+                                    overlayMgr.getOverlayMaxTextLength());
+                overlayMgr.setOverlayTextUpdated(Overlay::OverlayDebug);
+            }
+
+            if (miniEnabled) {
+                stringifyMiniVideoStats(lastTwoWndStats,
+                                        overlayMgr.getOverlayText(Overlay::OverlayMiniStats),
+                                        overlayMgr.getOverlayMaxTextLength());
+                overlayMgr.setOverlayTextUpdated(Overlay::OverlayMiniStats);
+            }
         }
 
         // Accumulate these values into the global stats

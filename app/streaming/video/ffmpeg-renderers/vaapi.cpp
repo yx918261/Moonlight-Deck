@@ -775,6 +775,11 @@ void VAAPIRenderer::notifyOverlayUpdated(Overlay::OverlayType type)
             overlayRect.x = 0;
             overlayRect.y = 0;
         }
+        else if (type == Overlay::OverlayMiniStats) {
+            // Top right
+            overlayRect.x = -(newSurface->w + 8);
+            overlayRect.y = 4;
+        }
 
         overlayRect.w = newSurface->w;
         overlayRect.h = newSurface->h;
@@ -862,10 +867,10 @@ VAAPIRenderer::renderFrame(AVFrame* frame)
 
             // Negative values are relative to the other side of the window
             if (overlayRect.x < 0) {
-                overlayRect.x += windowWidth;
+                overlayRect.x = SDL_max(0, overlayRect.x + windowWidth);
             }
             if (overlayRect.y < 0) {
-                overlayRect.y += windowHeight;
+                overlayRect.y = SDL_max(0, overlayRect.y + windowHeight);
             }
 
             status = vaAssociateSubpicture(vaDeviceContext->display,

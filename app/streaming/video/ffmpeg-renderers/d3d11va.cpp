@@ -1196,6 +1196,11 @@ bool D3D11VARenderer::createOverlayVertexBuffer(Overlay::OverlayType type, int w
         renderRect.x = 0;
         renderRect.y = m_DisplayHeight - height;
     }
+    else if (type == Overlay::OverlayMiniStats) {
+        // Top right
+        renderRect.x = SDL_max(0, (int)m_DisplayWidth - width - 8);
+        renderRect.y = SDL_max(0, (int)m_DisplayHeight - height - 4);
+    }
 
     renderRect.w = width;
     renderRect.h = height;

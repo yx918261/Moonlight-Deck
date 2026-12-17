@@ -416,6 +416,7 @@ public:
                 [m_OverlayTextFields[type] setAlignment:NSTextAlignmentLeft];
                 break;
             case Overlay::OverlayStatusUpdate:
+            case Overlay::OverlayMiniStats:
                 [m_OverlayTextFields[type] setAlignment:NSTextAlignmentRight];
                 break;
             default:

@@ -503,8 +503,13 @@ void SdlInputHandler::handleControllerButtonEvent(SDL_ControllerButtonEvent* eve
             else if (state->buttons == (BACK_FLAG | LB_FLAG | RB_FLAG | A_FLAG)) {
                 m_LastDeckComboTick = nowTicks;
                 state->suppressButtonsUntilAllReleased = true;
-                m_DeckBridge.sendAction("alt_tab");
-                showDeckToast("Deck: Switch Window\nAlt+Tab");
+                Overlay::OverlayManager& overlayMgr = Session::get()->getOverlayManager();
+                bool enableMini = !overlayMgr.isOverlayEnabled(Overlay::OverlayMiniStats);
+                if (enableMini) {
+                    // Set initial placeholder while disabled so there is no race with the decoder thread
+                    overlayMgr.updateOverlayText(Overlay::OverlayMiniStats, "-- FPS | -- Mbps | -- ms");
+                }
+                overlayMgr.setOverlayState(Overlay::OverlayMiniStats, enableMini);
                 LiSendMultiControllerEvent(state->index, m_GamepadMask,
                                            0, 0, 0, 0, 0, 0, 0);
                 return;

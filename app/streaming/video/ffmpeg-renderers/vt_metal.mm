@@ -542,6 +542,11 @@ public:
                     renderRect.x = 0;
                     renderRect.y = m_LastDrawableHeight - overlayTexture.height;
                 }
+                else if (i == Overlay::OverlayMiniStats) {
+                    // Top right
+                    renderRect.x = SDL_max(0.0f, (float)m_LastDrawableWidth - (float)overlayTexture.width - 8.0f);
+                    renderRect.y = SDL_max(0.0f, (float)m_LastDrawableHeight - (float)overlayTexture.height - 4.0f);
+                }
 
                 renderRect.w = overlayTexture.width;
                 renderRect.h = overlayTexture.height;

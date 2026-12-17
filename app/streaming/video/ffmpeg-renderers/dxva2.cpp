@@ -674,6 +674,11 @@ void DXVA2Renderer::notifyOverlayUpdated(Overlay::OverlayType type)
         renderRect.x = 0;
         renderRect.y = 0;
     }
+    else if (type == Overlay::OverlayMiniStats) {
+        // Top right
+        renderRect.x = SDL_max(0, (int)m_DisplayWidth - newSurface->w - 8);
+        renderRect.y = 4;
+    }
 
     renderRect.w = newSurface->w;
     renderRect.h = newSurface->h;
