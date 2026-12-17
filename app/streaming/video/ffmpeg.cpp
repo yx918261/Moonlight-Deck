@@ -822,13 +822,19 @@ static double computeTotalLatencyMs(const VIDEO_STATS& stats)
 
 void FFmpegVideoDecoder::stringifyMiniVideoStats(VIDEO_STATS& stats, char* output, int length)
 {
+    if (output == nullptr || length <= 0) {
+        return;
+    }
+
     double fps = stats.renderedFps > 0 ? stats.renderedFps : stats.receivedFps;
     double avgVideoMbps = m_BwTracker.GetAverageMbps();
 
     if (stats.renderedFrames != 0) {
+        bool complete = (stats.framesWithHostProcessingLatency > 0 && stats.lastRtt != 0);
         snprintf(output,
                  length,
-                 "%.0f FPS | %.1f Mbps | %.1f ms",
+                 complete ? "%.0f FPS | %.1f Mbps | %.1f ms"
+                          : "%.0f FPS | %.1f Mbps | %.1f ms*",
                  fps,
                  avgVideoMbps,
                  computeTotalLatencyMs(stats));
@@ -2199,17 +2205,15 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
             addVideoStats(m_ActiveWndVideoStats, lastTwoWndStats);
 
             if (debugEnabled) {
-                stringifyVideoStats(lastTwoWndStats,
-                                    overlayMgr.getOverlayText(Overlay::OverlayDebug),
-                                    overlayMgr.getOverlayMaxTextLength());
-                overlayMgr.setOverlayTextUpdated(Overlay::OverlayDebug);
+                char debugText[1024];
+                stringifyVideoStats(lastTwoWndStats, debugText, sizeof(debugText));
+                overlayMgr.updateOverlayText(Overlay::OverlayDebug, debugText);
             }
 
             if (miniEnabled) {
-                stringifyMiniVideoStats(lastTwoWndStats,
-                                        overlayMgr.getOverlayText(Overlay::OverlayMiniStats),
-                                        overlayMgr.getOverlayMaxTextLength());
-                overlayMgr.setOverlayTextUpdated(Overlay::OverlayMiniStats);
+                char miniText[128];
+                stringifyMiniVideoStats(lastTwoWndStats, miniText, sizeof(miniText));
+                overlayMgr.updateOverlayText(Overlay::OverlayMiniStats, miniText);
             }
         }
 

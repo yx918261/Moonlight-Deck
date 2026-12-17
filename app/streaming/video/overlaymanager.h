@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QMutex>
 #include <QReadWriteLock>
 
 #include "SDL_compat.h"
@@ -57,6 +58,7 @@ private:
     IOverlayRenderer* m_Renderer;
     QByteArray m_FontData;
     QReadWriteLock m_OverlayRendererLock;
+    QMutex m_OverlayMutex; // Lock ordering: always acquire after m_OverlayRendererLock
 };
 
 }

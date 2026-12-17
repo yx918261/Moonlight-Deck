@@ -67,8 +67,15 @@ char* OverlayManager::getOverlayText(OverlayType type)
 
 void OverlayManager::updateOverlayText(OverlayType type, const char* text)
 {
-    SDL_utf8strlcpy(m_Overlays[type].text, text, sizeof(m_Overlays[0].text));
-    setOverlayTextUpdated(type);
+    bool enabled;
+    {
+        QMutexLocker locker(&m_OverlayMutex);
+        SDL_utf8strlcpy(m_Overlays[type].text, text, sizeof(m_Overlays[0].text));
+        enabled = m_Overlays[type].enabled;
+    }
+    if (enabled) {
+        notifyOverlayUpdated(type);
+    }
 }
 
 int OverlayManager::getOverlayMaxTextLength()
@@ -90,25 +97,35 @@ SDL_Surface* OverlayManager::getUpdatedOverlaySurface(OverlayType type)
 
 void OverlayManager::setOverlayTextUpdated(OverlayType type)
 {
+    bool enabled;
+    {
+        QMutexLocker locker(&m_OverlayMutex);
+        enabled = m_Overlays[type].enabled;
+    }
+
     // Only update the overlay state if it's enabled. If it's not enabled,
     // the renderer has already been notified by setOverlayState().
-    if (m_Overlays[type].enabled) {
+    if (enabled) {
         notifyOverlayUpdated(type);
     }
 }
 
 void OverlayManager::setOverlayState(OverlayType type, bool enabled)
 {
-    bool stateChanged = m_Overlays[type].enabled != enabled;
+    bool stateChanged;
+    {
+        QMutexLocker locker(&m_OverlayMutex);
+        stateChanged = m_Overlays[type].enabled != enabled;
 
-    m_Overlays[type].enabled = enabled;
+        m_Overlays[type].enabled = enabled;
 
-    if (stateChanged) {
-        if (!enabled) {
+        if (stateChanged && !enabled) {
             // Set the text to empty string on disable
             m_Overlays[type].text[0] = 0;
         }
+    }
 
+    if (stateChanged) {
         notifyOverlayUpdated(type);
     }
 }
@@ -131,6 +148,9 @@ void OverlayManager::notifyOverlayUpdated(OverlayType type)
     if (m_Renderer == nullptr) {
         return;
     }
+
+    // Serialize font creation, SDL_ttf rendering, text access, and renderer producer callbacks
+    QMutexLocker updateLocker(&m_OverlayMutex);
 
     // Construct the required font to render the overlay
     if (m_Overlays[type].font == nullptr) {
