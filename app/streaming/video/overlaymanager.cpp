@@ -19,7 +19,7 @@ OverlayManager::OverlayManager() :
     m_Overlays[OverlayType::OverlayStatusUpdate].color = {0xCC, 0x00, 0x00, 0xFF};
     m_Overlays[OverlayType::OverlayStatusUpdate].fontSize = 36;
 
-    m_Overlays[OverlayType::OverlayMiniStats].color = {0x4A, 0xDE, 0x80, 0xFF};
+    m_Overlays[OverlayType::OverlayMiniStats].color = {0xFF, 0xFF, 0xFF, 0xFF};
     m_Overlays[OverlayType::OverlayMiniStats].fontSize = 16;
 
     // While TTF will usually not be initialized here, it is valid for that not to
